@@ -8,11 +8,13 @@ const LoginPage = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(''); // New state for error message
   const navigate = useNavigate();
   const location = useLocation();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMessage(''); // Clear any previous error message
     try {
       const response = await fetch('http://localhost:3001/login', {
         method: 'POST',
@@ -29,11 +31,11 @@ const LoginPage = () => {
         sessionStorage.setItem('userEmail', data.email);
         navigate('/dashboard'); // Always navigate to dashboard after login
       } else {
-        alert(data.message || 'Login failed.');
+        setErrorMessage(data.message || 'Invalid credentials. Please try again.'); // Set error message
       }
     } catch (error) {
       console.error('Login error:', error);
-      alert(error.message || 'An error occurred during login.');
+      setErrorMessage(error.message || 'An unexpected error occurred during login.'); // Set error message for network/unexpected errors
     }
   };
 
@@ -53,6 +55,11 @@ const LoginPage = () => {
     <div className="container d-flex flex-column justify-content-center align-items-center vh-100">
       <div className="card p-4 shadow-sm" style={{ width: '100%', maxWidth: '400px' }}>
         <h1 className="mb-4 text-center">Login</h1>
+        {errorMessage && (
+          <div className="alert alert-danger mt-3" role="alert">
+            {errorMessage}
+          </div>
+        )}
         <form onSubmit={handleSubmit}>
           <div className="mb-3">
             <label htmlFor="email" className="form-label">Email address</label>

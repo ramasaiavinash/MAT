@@ -33,15 +33,24 @@ const Navbar = () => {
             <li className="nav-item">
               <Link className="nav-link" to={homeLinkPath}>Home</Link>
             </li>
-            <li className="nav-item">
-              <Link className="nav-link" to="/help">Get help</Link>
-            </li>
-            <li className="nav-item">
-              <Link className="nav-link" to="/feedback">Feedback</Link>
-            </li>
-            <li className="nav-item">
-              <button className="btn btn-link nav-link" onClick={handleLogout}>Logout</button>
-            </li>
+            {!userEmail && ( // If not logged in, show only Get help
+              <li className="nav-item">
+                <Link className="nav-link" to="/help">Get help</Link>
+              </li>
+            )}
+            {userEmail && ( // If logged in, show Feedback, Get help, and Logout
+              <>
+                <li className="nav-item">
+                  <Link className="nav-link" to="/feedback">Feedback</Link>
+                </li>
+                <li className="nav-item">
+                  <Link className="nav-link" to="/help">Get help</Link>
+                </li>
+                <li className="nav-item">
+                  <button className="btn btn-link nav-link" onClick={handleLogout}>Logout</button>
+                </li>
+              </>
+            )}
           </ul>
         </div>
       </div>

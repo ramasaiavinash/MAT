@@ -159,7 +159,7 @@ const ConfigurationPage = () => {
             <p>Or, if you wish to update it, use the form below:</p>
             <form onSubmit={handleSubmit}>
               <div className="mb-3">
-                <p>Do you have an Client ID and secret with elevated access?</p>
+                <p>Do you have an Client ID and secret with elevated access? <span className="text-danger">*</span></p>
                 <div className="form-check">
                   <input
                     className="form-check-input"
@@ -168,6 +168,7 @@ const ConfigurationPage = () => {
                     id="yes"
                     checked={hasAppId}
                     onChange={() => setHasAppId(true)}
+                    required
                   />
                   <label className="form-check-label" htmlFor="yes">
                     Yes
@@ -181,6 +182,7 @@ const ConfigurationPage = () => {
                     id="no"
                     checked={!hasAppId}
                     onChange={() => setHasAppId(false)}
+                    required
                   />
                   <label className="form-check-label" htmlFor="no">
                     No
@@ -191,7 +193,7 @@ const ConfigurationPage = () => {
               {hasAppId && (
                 <>
                   <div className="mb-3">
-                    <label htmlFor="clientId" className="form-label">Client ID:</label>
+                    <label htmlFor="clientId" className="form-label">Client ID: <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
@@ -203,7 +205,7 @@ const ConfigurationPage = () => {
                     />
                   </div>
                   <div className="mb-3">
-                    <label htmlFor="clientSecret" className="form-label">Client Secret:</label>
+                    <label htmlFor="clientSecret" className="form-label">Client Secret: <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
@@ -215,7 +217,7 @@ const ConfigurationPage = () => {
                     />
                   </div>
                   <div className="mb-3">
-                    <label htmlFor="certificateThumbprint" className="form-label">Certificate Thumbprint:</label>
+                    <label htmlFor="certificateThumbprint" className="form-label">Certificate Thumbprint: <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
@@ -223,20 +225,23 @@ const ConfigurationPage = () => {
                       value={certificateThumbprint}
                       onChange={(e) => setCertificateThumbprint(e.target.value)}
                       placeholder="Enter Certificate Thumbprint"
+                      required
                     />
                   </div>
                   <div className="mb-3">
-                    <label htmlFor="gaAccount" className="form-label">GA Account:</label>
+                    <label htmlFor="gaAccount" className="form-label">Global Admin Account: <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
                       id="gaAccount"
                       value={gaAccount}
                       onChange={(e) => setGaAccount(e.target.value)}
+                      placeholder="Enter Global Admin Account"
+                      required
                     />
                   </div>
                   <div className="mb-3">
-                    <label htmlFor="gaPassword" className="form-label">GA Password:</label>
+                    <label htmlFor="gaPassword" className="form-label">Global Admin Password: <span className="text-danger">*</span></label>
                     <input
                       type="password"
                       className="form-control"
@@ -244,21 +249,23 @@ const ConfigurationPage = () => {
                       value={gaPassword}
                       onChange={(e) => setGaPassword(e.target.value)}
                       placeholder="Enter Global Admin Password"
+                      required
                     />
                   </div>
                   <div className="mb-3">
-                    <label htmlFor="tenantId" className="form-label">Tenant ID:</label>
+                    <label htmlFor="tenantId" className="form-label">Tenant ID: <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
                       id="tenantId"
                       value={tenantId}
                       onChange={(e) => setTenantId(e.target.value)}
+                      placeholder="Enter Tenant ID"
                       required
                     />
                   </div>
                   <div className="mb-3">
-                    <label htmlFor="tenantUrl" className="form-label">Tenant URL:</label>
+                    <label htmlFor="tenantUrl" className="form-label">Tenant URL: <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
@@ -270,7 +277,7 @@ const ConfigurationPage = () => {
                     />
                   </div>
                   <div className="mb-3">
-                    <label htmlFor="azureFileStorage" className="form-label">Azure File Storage:</label>
+                    <label htmlFor="azureFileStorage" className="form-label">Azure File Storage: <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
@@ -278,20 +285,23 @@ const ConfigurationPage = () => {
                       value={azureFileStorage}
                       onChange={(e) => setAzureFileStorage(e.target.value)}
                       placeholder="Enter Azure File Storage"
+                      required
                     />
                   </div>
                   <div className="mb-3">
-                    <label htmlFor="storageAccountKey" className="form-label">Storage Account Key:</label>
+                    <label htmlFor="storageAccountKey" className="form-label">Storage Account Key: <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
                       id="storageAccountKey"
                       value={storageAccountKey}
                       onChange={(e) => setStorageAccountKey(e.target.value)}
+                      placeholder="Enter Storage Account Key"
+                      required
                     />
                   </div>
                   <div className="mb-3">
-                    <label htmlFor="storageAccountCredential" className="form-label">Storage Account Credential:</label>
+                    <label htmlFor="storageAccountCredential" className="form-label">Storage Account Credential: <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
@@ -299,6 +309,7 @@ const ConfigurationPage = () => {
                       value={storageAccountCredential}
                       onChange={(e) => setStorageAccountCredential(e.target.value)}
                       placeholder="Enter Storage Account Credential"
+                      required
                     />
                   </div>
                 </>
@@ -309,7 +320,7 @@ const ConfigurationPage = () => {
         ) : (
           <form onSubmit={handleSubmit}>
             <div className="mb-3">
-              <p>Do you have an Client ID and secret with elevated access?</p>
+              <p>Do you have an Client ID and secret with elevated access? <span className="text-danger">*</span></p>
               <div className="form-check">
                 <input
                   className="form-check-input"
@@ -317,6 +328,7 @@ const ConfigurationPage = () => {
                   name="hasAppId"
                   id="yes"
                   onChange={() => setHasAppId(true)}
+                  required
                 />
                 <label className="form-check-label" htmlFor="yes">
                   Yes
@@ -330,6 +342,7 @@ const ConfigurationPage = () => {
                   id="no"
                   defaultChecked
                   onChange={() => setHasAppId(false)}
+                  required
                 />
                 <label className="form-check-label" htmlFor="no">
                   No
@@ -340,18 +353,19 @@ const ConfigurationPage = () => {
             {hasAppId && (
               <>
                 <div className="mb-3">
-                  <label htmlFor="clientId" className="form-label">Client ID:</label>
+                  <label htmlFor="clientId" className="form-label">Client ID: <span className="text-danger">*</span></label>
                   <input
                     type="text"
                     className="form-control"
                     id="clientId"
                     value={clientId}
                     onChange={(e) => setClientId(e.target.value)}
+                    placeholder="Enter Client ID"
                     required
                   />
                 </div>
                 <div className="mb-3">
-                  <label htmlFor="clientSecret" className="form-label">Client Secret:</label>
+                  <label htmlFor="clientSecret" className="form-label">Client Secret: <span className="text-danger">*</span></label>
                   <input
                     type="text"
                     className="form-control"
@@ -363,7 +377,7 @@ const ConfigurationPage = () => {
                   />
                 </div>
                 <div className="mb-3">
-                  <label htmlFor="certificateThumbprint" className="form-label">Certificate Thumbprint:</label>
+                  <label htmlFor="certificateThumbprint" className="form-label">Certificate Thumbprint: <span className="text-danger">*</span></label>
                   <input
                     type="text"
                     className="form-control"
@@ -371,10 +385,11 @@ const ConfigurationPage = () => {
                     value={certificateThumbprint}
                     onChange={(e) => setCertificateThumbprint(e.target.value)}
                     placeholder="Enter Certificate Thumbprint"
+                    required
                   />
                 </div>
                 <div className="mb-3">
-                  <label htmlFor="gaAccount" className="form-label">GA Account:</label>
+                  <label htmlFor="gaAccount" className="form-label">Global Admin Account: <span className="text-danger">*</span></label>
                   <input
                     type="text"
                     className="form-control"
@@ -382,10 +397,11 @@ const ConfigurationPage = () => {
                     value={gaAccount}
                     onChange={(e) => setGaAccount(e.target.value)}
                     placeholder="Enter Global Admin Account"
+                    required
                   />
                 </div>
                 <div className="mb-3">
-                  <label htmlFor="gaPassword" className="form-label">GA Password:</label>
+                  <label htmlFor="gaPassword" className="form-label">Global Admin Password: <span className="text-danger">*</span></label>
                   <input
                     type="password"
                     className="form-control"
@@ -393,10 +409,11 @@ const ConfigurationPage = () => {
                     value={gaPassword}
                     onChange={(e) => setGaPassword(e.target.value)}
                     placeholder="Enter Global Admin Password"
+                    required
                   />
                 </div>
                 <div className="mb-3">
-                  <label htmlFor="tenantId" className="form-label">Tenant ID:</label>
+                  <label htmlFor="tenantId" className="form-label">Tenant ID: <span className="text-danger">*</span></label>
                   <input
                     type="text"
                     className="form-control"
@@ -408,7 +425,7 @@ const ConfigurationPage = () => {
                   />
                 </div>
                 <div className="mb-3">
-                  <label htmlFor="tenantUrl" className="form-label">Tenant URL:</label>
+                  <label htmlFor="tenantUrl" className="form-label">Tenant URL: <span className="text-danger">*</span></label>
                   <input
                     type="text"
                     className="form-control"
@@ -420,7 +437,7 @@ const ConfigurationPage = () => {
                   />
                 </div>
                 <div className="mb-3">
-                  <label htmlFor="azureFileStorage" className="form-label">Azure File Storage:</label>
+                  <label htmlFor="azureFileStorage" className="form-label">Azure File Storage: <span className="text-danger">*</span></label>
                   <input
                     type="text"
                     className="form-control"
@@ -428,10 +445,11 @@ const ConfigurationPage = () => {
                     value={azureFileStorage}
                     onChange={(e) => setAzureFileStorage(e.target.value)}
                     placeholder="Enter Azure File Storage"
+                    required
                   />
                 </div>
                 <div className="mb-3">
-                  <label htmlFor="storageAccountKey" className="form-label">Storage Account Key:</label>
+                  <label htmlFor="storageAccountKey" className="form-label">Storage Account Key: <span className="text-danger">*</span></label>
                   <input
                     type="text"
                     className="form-control"
@@ -439,10 +457,11 @@ const ConfigurationPage = () => {
                     value={storageAccountKey}
                     onChange={(e) => setStorageAccountKey(e.target.value)}
                     placeholder="Enter Storage Account Key"
+                    required
                   />
                 </div>
                 <div className="mb-3">
-                  <label htmlFor="storageAccountCredential" className="form-label">Storage Account Credential:</label>
+                  <label htmlFor="storageAccountCredential" className="form-label">Storage Account Credential: <span className="text-danger">*</span></label>
                   <input
                     type="text"
                     className="form-control"
@@ -450,6 +469,7 @@ const ConfigurationPage = () => {
                     value={storageAccountCredential}
                     onChange={(e) => setStorageAccountCredential(e.target.value)}
                     placeholder="Enter Storage Account Credential"
+                    required
                   />
                 </div>
               </>

@@ -2752,6 +2752,56 @@
           "output": "Report output for Site Collections Usage Report (Job ID: 1757414944941)\nLine 1: Data A\nLine 2: Data B\nLine 3: Data C\nLine 4: Data D\nLine 5: Data E\nLine 6: Data F\nLine 7: Data G\nLine 8: Data H\nLine 9: Data I\nLine 10: Data J"
         }
       ]
+    },
+    {
+      "id": 1758087418935,
+      "email": "surya@gmail.com",
+      "password": "surya123",
+      "tenants": [
+        {
+          "id": 1758087510357,
+          "hasAppId": true,
+          "clientId": "fewf",
+          "clientSecret": "few",
+          "certificateThumbprint": "fefe",
+          "gaAccount": "fsdfs",
+          "gaPassword": "sfdsf",
+          "tenantId": "fsffcsdf",
+          "tenantUrl": "sds",
+          "azureFileStorage": "gfrf",
+          "storageAccountKey": "fssd",
+          "storageAccountCredential": "fewfw"
+        }
+      ],
+      "client_credentials": [],
+      "feedback": [],
+      "on_prem_credentials": [],
+      "assessments": [
+        {
+          "id": 1758087589562,
+          "type": "OneDrive for Business",
+          "reportName": "OneDrive for Business Assessment - 17/09/2025, 11:09:49",
+          "status": "Initiated",
+          "date": "2025-09-17"
+        },
+        {
+          "id": 1758087611784,
+          "type": "OneDrive for Business",
+          "reportName": "OneDrive for Business Assessment - 17/09/2025, 11:10:11",
+          "status": "Initiated",
+          "date": "2025-09-17"
+        }
+      ]
+    },
+    {
+      "id": 1758090933177,
+      "email": "ab@gmail.com",
+      "password": "ab123",
+      "tenants": [],
+      "client_credentials": [],
+      "feedback": [],
+      "on_prem_credentials": [],
+      "assessments": []
     }
   ],
   "feedback": []
