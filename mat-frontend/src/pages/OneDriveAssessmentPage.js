@@ -70,14 +70,14 @@ const OneDriveAssessmentPage = () => {
       return;
     }
 
-    if (!tenantConfig) {
-      alert('Tenant configuration is not loaded yet. Please wait or re-configure.');
+    if (!tenantConfig || !tenantConfig.tenantId || !tenantConfig.clientId || !tenantConfig.certificateThumbprint || !tenantConfig.azureFileStorage || !tenantConfig.storageAccountKey) {
+      alert('Tenant configuration is incomplete. Please go to the configuration page and ensure all fields are filled out.');
+      navigate('/configuration');
       return;
     }
 
     const initiatedJobs = [];
     const assessmentType = 'OneDrive for Business';
-    // As discussed, using a fixed container name. This can be made configurable later.
     const containerName = 'onedrivereports';
     const storageAccountName = tenantConfig.azureFileStorage;
 
@@ -89,10 +89,9 @@ const OneDriveAssessmentPage = () => {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
+            reportName: reportName, // Added this line to be compatible with the new backend
             TenantId: tenantConfig.tenantId,
             ClientId: tenantConfig.clientId,
-            // NOTE: The backend expects CertificateName. We are using certificateThumbprint from config.
-            // Ensure your PowerShell runbook uses the certificate thumbprint.
             CertificateName: tenantConfig.certificateThumbprint,
             StorageAccountName: storageAccountName,
             StorageAccountKey: tenantConfig.storageAccountKey,
@@ -106,6 +105,8 @@ const OneDriveAssessmentPage = () => {
             jobId: data.jobId,
             reportName: reportName,
             assessmentType: assessmentType,
+            storageAccountName: storageAccountName, // Pass these to the dashboard
+            containerName: containerName,
           });
         } else {
           const errorData = await response.json();

@@ -12,6 +12,12 @@ const https = require('https');
 const subscriptionId = process.env.AZURE_SUBSCRIPTION_ID || '3ee0b565-ffd5-4dd4-b32e-e1c958463387';
 const resourceGroupName = process.env.AZURE_RESOURCE_GROUP || 'mat-automation-rg';
 const automationAccountName = process.env.AZURE_AUTOMATION_ACCOUNT || 'mat-automation-account';
+
+// --- Webhook Configuration ---
+const webhookMap = {
+  'Detailed Onedrive Usage report': 'https://19661c3c-af38-4d3d-adad-aaa5eafbbf0a.webhook.eus.azure-automation.net/webhooks?token=ePD08ioGsU9PdhLHz60yJjUIHUByWlmgJQkveXzpiF8%3d',
+  'Voice Routes': 'https://19661c3c-af38-4d3d-adad-aaa5eafbbf0a.webhook.eus.azure-automation.net/webhooks?token=r92joxrOWiyFLhDjimfjl47G4iZFFUbwSYw7sc9ylG0%3d'
+};
 // -------------------------
 
 const app = express();
@@ -451,9 +457,10 @@ app.delete('/users/assessments/:email/:id', (req, res) => {
   }
 });
 
-// New endpoint to trigger report execution
+// Upgraded endpoint to trigger different report executions
 app.post('/api/execute-report', async (req, res) => {
   const {
+    reportName,
     TenantId,
     ClientId,
     CertificateName,
@@ -461,44 +468,33 @@ app.post('/api/execute-report', async (req, res) => {
     StorageAccountKey,
     ContainerName,
   } = req.body;
-  const webhookUrl = 'https://19661c3c-af38-4d3d-adad-aaa5eafbbf0a.webhook.eus.azure-automation.net/webhooks?token=ePD08ioGsU9PdhLHz60yJjUIHUByWlmgJQkveXzpiF8%3d';
 
-  // Create an agent to bypass SSL verification
-  const agent = new https.Agent({
-    rejectUnauthorized: false,
-  });
+  const webhookUrl = webhookMap[reportName];
+
+  if (!webhookUrl) {
+    console.error(`No webhook configured for report: ${reportName}`);
+    return res.status(400).json({ error: `Report '${reportName}' is not configured on the server.` });
+  }
+
+  const agent = new https.Agent({ rejectUnauthorized: false });
 
   try {
-    console.log('Triggering Azure Automation runbook...');
-    const response = await axios.post(
-      webhookUrl,
-      {
-        TenantId,
-        ClientId,
-        CertificateName,
-        StorageAccountName,
-        StorageAccountKey,
-        ContainerName,
-      },
-      {
-        headers: { 'Content-Type': 'application/json' },
-        httpsAgent: agent, // Add this line
-      }
-    );
+    console.log(`Triggering runbook for report: '${reportName}'`);
+    const webhookPayload = { TenantId, ClientId, CertificateName, StorageAccountName, StorageAccountKey, ContainerName };
+    const response = await axios.post(webhookUrl, webhookPayload, { headers: { 'Content-Type': 'application/json' }, httpsAgent: agent });
 
-    // Azure Automation webhook returns an object with a JobIds array
     if (response.data && response.data.JobIds && response.data.JobIds.length > 0) {
       const jobId = response.data.JobIds[0];
-      console.log('Runbook triggered successfully. Job ID:', jobId);
+      console.log(`Runbook for '${reportName}' triggered successfully. Job ID:`, jobId);
       res.json({ jobId });
     } else {
       console.error('Failed to get Job ID from Azure response:', response.data);
       res.status(500).json({ error: 'Failed to get Job ID from Azure.' });
     }
   } catch (error) {
-    console.error('Error executing runbook:', error.response ? error.response.data : error.message);
+    console.error(`Error executing runbook for ${reportName}:`, error.response ? error.response.data : error.message);
     res.status(500).json({
-      error: 'Failed to start the report generation.',
+      error: `Failed to start the report generation for ${reportName}.`,
       details: error.response ? error.response.data : error.message,
     });
   }
@@ -513,14 +509,37 @@ app.get('/test', (req, res) => {
 app.get('/api/report-status/:jobId', async (req, res) => {
   const { jobId } = req.params;
   try {
+    console.log('--- Verifying Inputs for AutomationClient ---');
+    console.log('Subscription ID being used:', subscriptionId);
+    console.log('-------------------------------------------');
+    console.log('Creating DefaultAzureCredential...');
     const credential = new DefaultAzureCredential();
-    console.log('Credential:', credential);
-    console.log('Subscription ID:', subscriptionId);
-    const automationClient = new AutomationClient(credential, subscriptionId);
+    console.log('DefaultAzureCredential created.');
 
+    console.log('Creating AutomationClient...');
+    const automationClient = new AutomationClient(credential, subscriptionId, {});
+    console.log('AutomationClient created.');
+
+    console.log('Getting job...');
     const job = await automationClient.job.get(resourceGroupName, automationAccountName, jobId);
+    console.log('Job retrieved.');
 
-    res.json({ status: job.status });
+    let output = null;
+    if (job.status === 'Completed') {
+      const streams = await automationClient.jobStream.listByJob(resourceGroupName, automationAccountName, jobId);
+      console.log('Job Streams:', JSON.stringify(streams, null, 2)); // Detailed logging
+      
+      // Filter for output streams, map to their summary text, and join them.
+      const outputLines = streams
+        .filter(s => s.streamType === 'Output' && s.summary)
+        .map(s => s.summary.trim());
+      
+      output = outputLines.join('\n'); // Join with newlines to create a single log string
+      
+      console.log('Extracted Output:', output);
+    }
+
+    res.json({ status: job.status, output });
 
   } catch (error) {
     console.error('Error getting job status:', error);
@@ -531,6 +550,61 @@ app.get('/api/report-status/:jobId', async (req, res) => {
   }
 });
 
+// New endpoint to save a completed report's data
+app.post('/api/save-report', (req, res) => {
+  const { email, assessmentType, reportName, status, date, output, storageAccountName, containerName } = req.body;
+
+  if (!email || !reportName || !status) {
+    return res.status(400).json({ message: 'Email, report name, and status are required.' });
+  }
+
+  try {
+    const db = readDB();
+    const user = db.users.find(u => u.email === email);
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    if (!user.assessments) {
+      user.assessments = [];
+    }
+
+    // Find an existing assessment for this report to update it, or create a new one
+    let assessment = user.assessments.find(a => a.type === assessmentType && a.reportName === reportName);
+
+    if (assessment) {
+      // Update existing assessment
+      assessment.status = status;
+      assessment.date = date;
+      assessment.output = output;
+      assessment.storageAccountName = storageAccountName;
+      assessment.containerName = containerName;
+    } else {
+      // Create new assessment record
+      assessment = {
+        id: Date.now(),
+        type: assessmentType,
+        reportName,
+        status,
+        date,
+        output,
+        storageAccountName,
+        containerName
+      };
+      user.assessments.push(assessment);
+    }
+
+    writeDB(db);
+    res.status(200).json({ message: 'Report status saved successfully.' });
+
+  } catch (error) {
+    console.error('Error saving report status:', error);
+    res.status(500).json({ message: 'Internal Server Error', error: error.message });
+  }
+});
+
+
 // New endpoint to generate a SAS token for downloading a report
 app.post('/api/get-download-link', async (req, res) => {
   const { storageAccountName, containerName, blobName } = req.body;
@@ -539,8 +613,10 @@ app.post('/api/get-download-link', async (req, res) => {
     return res.status(400).json({ error: 'storageAccountName, containerName, and blobName are required.' });
   }
 
+  console.log(`Generating download link for: ${storageAccountName}/${containerName}/${blobName}`);
+
   try {
-    const blobServiceUrl = `https://s${storageAccountName}.blob.core.windows.net`;
+    const blobServiceUrl = `https://${storageAccountName}.blob.core.windows.net`;
     const credential = new DefaultAzureCredential();
     const blobServiceClient = new BlobServiceClient(blobServiceUrl, credential);
 

@@ -131,6 +131,7 @@ const AssessmentOperationsDashboard = () => {
   const [reportJobs, setReportJobs] = useState([]);
   const [downloadUrls, setDownloadUrls] = useState({});
 
+  // Effect for initializing page and fetching historical assessments
   useEffect(() => {
     if (!userEmail) {
       navigate('/login');
@@ -139,33 +140,23 @@ const AssessmentOperationsDashboard = () => {
 
     const queryParams = new URLSearchParams(location.search);
     const jobIdsParam = queryParams.get('jobIds');
-    const reportNamesParam = queryParams.get('reportNames');
-    const assessmentTypesParam = queryParams.get('assessmentTypes');
-    const storageAccountNameParam = queryParams.get('storageAccountName');
-    const containerNameParam = queryParams.get('containerName');
-
-    if (jobIdsParam && reportNamesParam && assessmentTypesParam) {
+    if (jobIdsParam) {
       const jobIds = jobIdsParam.split(',');
-      const reportNames = reportNamesParam.split(',');
-      const assessmentTypes = assessmentTypesParam.split(',');
+      const reportNames = queryParams.get('reportNames')?.split(',') || [];
+      const assessmentTypes = queryParams.get('assessmentTypes')?.split(',') || [];
+      const storageAccountName = decodeURIComponent(queryParams.get('storageAccountName') || '');
+      const containerNames = queryParams.get('containerName')?.split(',') || [];
 
-      const newJobs = [];
-      for (let i = 0; i < jobIds.length; i++) {
-        const jobId = jobIds[i];
-        const reportName = decodeURIComponent(reportNames[i]);
-        const assessmentType = decodeURIComponent(assessmentTypes[i]);
-
-        newJobs.push({
-          jobId,
-          reportName,
-          assessmentType,
-          status: 'In Progress',
-          date: new Date().toLocaleString(),
-          output: null,
-          storageAccountName: storageAccountNameParam,
-          containerName: containerNameParam,
-        });
-      }
+      const newJobs = jobIds.map((jobId, i) => ({
+        jobId,
+        reportName: decodeURIComponent(reportNames[i] || ''),
+        assessmentType: decodeURIComponent(assessmentTypes[i] || ''),
+        status: 'In Progress',
+        date: new Date().toLocaleString(),
+        output: null,
+        storageAccountName: storageAccountName,
+        containerName: decodeURIComponent(containerNames[i] || ''),
+      }));
 
       setReportJobs((prevJobs) => {
         const uniqueNewJobs = newJobs.filter(
@@ -177,6 +168,8 @@ const AssessmentOperationsDashboard = () => {
       if (assessmentTypes.length > 0) {
         setSelectedAssessment(decodeURIComponent(assessmentTypes[0]));
       }
+       // Clear query params after processing
+       navigate(location.pathname, { replace: true });
     }
 
     const fetchAssessments = async () => {
@@ -187,11 +180,9 @@ const AssessmentOperationsDashboard = () => {
           setAssessments(data.assessments || []);
         } else {
           console.error('Failed to fetch assessments:', response.statusText);
-          alert('Failed to load assessments.');
         }
       } catch (error) {
         console.error('Error fetching assessments:', error);
-        alert('An error occurred while loading assessments.');
       } finally {
         setLoading(false);
       }
@@ -200,135 +191,141 @@ const AssessmentOperationsDashboard = () => {
     fetchAssessments();
   }, [userEmail, navigate, location.search]);
 
+  // Effect for polling active jobs
   useEffect(() => {
     const intervals = {};
 
+    const saveFinalReportStatus = async (job) => {
+      try {
+        await fetch('http://127.0.0.1:3001/api/save-report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: userEmail,
+            assessmentType: job.assessmentType,
+            reportName: job.reportName,
+            status: job.status,
+            date: job.date,
+            output: job.output,
+            storageAccountName: job.storageAccountName,
+            containerName: job.containerName,
+          }),
+        });
+      } catch (error) {
+        console.error('Failed to save report status:', error);
+      }
+    };
+
     reportJobs.forEach((job) => {
-      if (job.status === 'In Progress') {
+      if (!['Completed', 'Failed', 'Stopped', 'Suspended'].includes(job.status)) {
         intervals[job.jobId] = setInterval(async () => {
           try {
-            // Test call to new /test route
-            try {
-              const testResponse = await fetch('http://127.0.0.1:3001/test');
-              const testData = await testResponse.json();
-              console.log('TEST /test route response:', testData);
-            } catch (testError) {
-              console.error('TEST /test route error:', testError);
-            }
-
             const response = await fetch(`http://127.0.0.1:3001/api/report-status/${job.jobId}`);
-            if (response.ok) {
-              const data = await response.json();
-              const updatedJob = { ...job, status: data.status, output: data.output || job.output };
+            if (!response.ok) throw new Error(`Server responded with ${response.status}`);
+            
+            const data = await response.json();
+            const terminalStatuses = ['Completed', 'Failed', 'Stopped', 'Suspended'];
+            const isTerminal = terminalStatuses.includes(data.status);
 
-              setReportJobs((prevJobs) =>
-                prevJobs.map((prevJob) =>
-                  prevJob.jobId === job.jobId ? updatedJob : prevJob
-                )
-              );
+            const updatedJob = {
+              ...job,
+              status: isTerminal ? data.status : 'In Progress',
+              output: data.output || job.output,
+              date: new Date().toLocaleString(),
+            };
 
-              if (data.status === 'Completed' && updatedJob.output) {
-                try {
-                  const linkResponse = await fetch('http://127.0.0.1:3001/api/get-download-link', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      storageAccountName: updatedJob.storageAccountName,
-                      containerName: updatedJob.containerName,
-                      blobName: updatedJob.output,
-                    }),
-                  });
-                  if (linkResponse.ok) {
-                    const { downloadUrl } = await linkResponse.json();
-                    setDownloadUrls((prev) => ({ ...prev, [job.jobId]: downloadUrl }));
-                  } else {
-                    console.error('Failed to get download link');
-                  }
-                } catch (linkError) {
-                  console.error('Error getting download link:', linkError);
-                }
-              }
+            setReportJobs((prevJobs) =>
+              prevJobs.map((p) => (p.jobId === job.jobId ? updatedJob : p))
+            );
 
-              if (data.status !== 'In Progress') {
-                clearInterval(intervals[job.jobId]);
-              }
-            } else {
-              console.error(`Failed to fetch status for job ${job.jobId}:`, response.statusText);
-              setReportJobs((prevJobs) =>
-                prevJobs.map((prevJob) =>
-                  prevJob.jobId === job.jobId ? { ...prevJob, status: 'Failed' } : prevJob
-                )
-              );
+            if (isTerminal) {
               clearInterval(intervals[job.jobId]);
+              await saveFinalReportStatus(updatedJob);
             }
           } catch (error) {
             console.error(`Error polling for job ${job.jobId}:`, error);
-            setReportJobs((prevJobs) =>
-              prevJobs.map((prevJob) =>
-                prevJob.jobId === job.jobId ? { ...prevJob, status: 'Failed' } : prevJob
-              )
-            );
             clearInterval(intervals[job.jobId]);
           }
-        }, 3000);
+        }, 5000);
       }
     });
 
     return () => {
       Object.values(intervals).forEach(clearInterval);
     };
-  }, [reportJobs]);
+  }, [reportJobs, userEmail]);
+
+  // Effect for generating download links for any completed job (active or historical)
+  useEffect(() => {
+    // Normalize data from both sources (active jobs and historical assessments)
+    const completedJobs = reportJobs.filter(j => j.status === 'Completed');
+    const completedAssessments = assessments.map(a => ({
+        ...a,
+        assessmentType: a.type // Normalize `type` to `assessmentType`
+    })).filter(a => a.status === 'Completed');
+
+    const allCompleted = [...completedJobs, ...completedAssessments];
+
+    allCompleted.forEach(async (job) => {
+      const jobKey = `${job.assessmentType}-${job.reportName}`;
+      if (downloadUrls[jobKey] || !job.output) return;
+
+      const blobNameMatch = job.output.match(/[a-zA-Z0-9_.-]+\.csv/);
+      const blobName = blobNameMatch ? blobNameMatch[0] : null;
+
+      if (blobName && job.storageAccountName && job.containerName) {
+        try {
+          const response = await fetch('http://127.0.0.1:3001/api/get-download-link', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              storageAccountName: job.storageAccountName,
+              containerName: job.containerName,
+              blobName: blobName,
+            }),
+          });
+          if (response.ok) {
+            const { downloadUrl } = await response.json();
+            setDownloadUrls(prev => ({ ...prev, [jobKey]: downloadUrl }));
+          } else {
+            console.error(`Failed to get download link for ${job.reportName}`);
+          }
+        } catch (error) {
+          console.error(`Error getting download link for ${job.reportName}:`, error);
+        }
+      }
+    });
+  }, [reportJobs, assessments, downloadUrls]);
+
 
   const getReportStatus = (assessmentType, reportName) => {
-    const activeJob = reportJobs.find(
-      (job) => job.assessmentType === assessmentType && job.reportName === reportName
-    );
+    const jobKey = `${assessmentType}-${reportName}`;
+    const activeJob = reportJobs.find(j => j.assessmentType === assessmentType && j.reportName === reportName);
+    if (activeJob) return { ...activeJob, jobKey };
 
-    if (activeJob) {
-      return {
-        jobId: activeJob.jobId,
-        status: activeJob.status,
-        date: activeJob.date,
-        output: activeJob.output,
-      };
+    const historicalReport = assessments
+      .filter(a => a.type === assessmentType && a.reportName === reportName)
+      .sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+    
+    if (historicalReport) {
+        return { 
+            ...historicalReport, 
+            assessmentType: historicalReport.type, // Normalize property
+            status: historicalReport.status, 
+            date: new Date(historicalReport.date).toLocaleString(), 
+            jobKey 
+        };
     }
 
-    const reports = assessments
-      .filter(
-        (assessment) =>
-          assessment.type === assessmentType && assessment.reportName === reportName
-      )
-      .sort((a, b) => new Date(b.date) - new Date(a.date));
-
-    if (reports.length > 0) {
-      const latestReport = reports[0];
-      return {
-        status: latestReport.status,
-        date: new Date(latestReport.date).toLocaleString(),
-        output: null,
-      };
-    }
-
-    return {
-      status: 'Not Initiated',
-      date: '-',
-      output: null,
-    };
+    return { status: 'Not Initiated', date: '-', jobKey };
   };
 
   const getStatusBadgeClass = (status) => {
     switch (status) {
-      case 'Initiated':
-      case 'In Progress':
-        return 'bg-warning text-dark';
-      case 'Completed':
-        return 'bg-success';
-      case 'Failed':
-        return 'bg-danger';
-      case 'Selected':
-        return 'bg-info text-dark';
-      default:
-        return 'bg-secondary';
+      case 'In Progress': return 'bg-warning text-dark';
+      case 'Completed': return 'bg-success';
+      case 'Failed': return 'bg-danger';
+      default: return 'bg-secondary';
     }
   };
 
@@ -340,7 +337,7 @@ const AssessmentOperationsDashboard = () => {
 
   return (
     <div className="container-fluid p-4" style={{ minHeight: '100vh', overflowY: 'auto' }}>
-            <div className="d-flex justify-content-between align-items-center mb-3">
+      <div className="d-flex justify-content-between align-items-center mb-3">
         <h1 className="h3 m-0">Assessment Operations Dashboard</h1>
         <button className="btn btn-primary" onClick={() => navigate('/configuration')}>
           Go to Configuration
@@ -367,7 +364,7 @@ const AssessmentOperationsDashboard = () => {
           </div>
         </div>
         <div className="col-md-8">
-          {selectedAssessment && allAssessmentReports[selectedAssessment] && Array.isArray(allAssessmentReports[selectedAssessment]) && (
+          {selectedAssessment && (
             <div className="card">
               <div className="card-header">{selectedAssessment} Reports</div>
               <div className="card-body" style={{ maxHeight: '800px', overflowY: 'auto' }}>
@@ -381,57 +378,36 @@ const AssessmentOperationsDashboard = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {allAssessmentReports[selectedAssessment].map((reportName) => {
-                      const { jobId, status, date, output } = getReportStatus(selectedAssessment, reportName);
-                      const downloadUrl = downloadUrls[jobId];
-                      const isJobCompleted = status === 'Completed';
-                      const isJobFailed = status === 'Failed';
+                    {(allAssessmentReports[selectedAssessment] || []).map((reportName) => {
+                      const { jobKey, status, date, output } = getReportStatus(selectedAssessment, reportName);
+                      const downloadUrl = downloadUrls[jobKey];
+                      const isCompleted = status === 'Completed';
+                      const isFailed = status === 'Failed';
+                      const isRunning = status === 'In Progress';
+
                       return (
                         <tr key={reportName}>
                           <td>{reportName}</td>
                           <td>
-                            <span
-                              className={`badge ${getStatusBadgeClass(status)}`}
-                            >
+                            <span className={`badge ${getStatusBadgeClass(status)}`}>
                               {status}
                             </span>
                           </td>
                           <td>{date}</td>
                           <td>
-                            {isJobCompleted && downloadUrl && (
-                              <a
-                                href={downloadUrl}
-                                className="btn btn-sm btn-primary me-2"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                download
-                              >
-                                Download
-                              </a>
+                            {isCompleted && downloadUrl && (
+                              <a href={downloadUrl} className="btn btn-sm btn-primary" download>Download</a>
                             )}
-                            {isJobCompleted && !downloadUrl && (
-                               <button
-                                className="btn btn-sm btn-primary me-2"
-                                disabled
-                              >
-                                Processing...
-                              </button>
+                            {isCompleted && !downloadUrl && (
+                              <button className="btn btn-sm btn-primary" disabled>Processing...</button>
                             )}
-                            {isJobFailed && (
-                              <button
-                                className="btn btn-sm btn-danger"
-                                onClick={() => alert(`Error Details:\n${output}`)}
-                              >
+                            {isFailed && (
+                              <button className="btn btn-sm btn-danger" onClick={() => alert(`Error Details:\n${output || 'No output available'}`)}>
                                 View Error
                               </button>
                             )}
-                            {!isJobCompleted && !isJobFailed && status !== 'Not Initiated' && (
-                              <button
-                                className="btn btn-sm btn-secondary"
-                                disabled
-                              >
-                                Running...
-                              </button>
+                            {isRunning && (
+                              <button className="btn btn-sm btn-secondary" disabled>Running...</button>
                             )}
                           </td>
                         </tr>
@@ -448,4 +424,4 @@ const AssessmentOperationsDashboard = () => {
   );
 };
 
-export default AssessmentOperationsDashboard
+export default AssessmentOperationsDashboard;

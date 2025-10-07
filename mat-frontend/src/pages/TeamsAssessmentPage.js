@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const teamsAndEnterpriseVoiceReports = [
@@ -35,6 +35,35 @@ const teamsAndEnterpriseVoiceReports = [
 const TeamsAssessmentPage = () => {
   const navigate = useNavigate();
   const [selectedOptions, setSelectedOptions] = useState([]);
+  const [tenantConfig, setTenantConfig] = useState(null);
+  const userEmail = sessionStorage.getItem('userEmail');
+
+  useEffect(() => {
+    if (userEmail) {
+      const fetchTenantConfig = async () => {
+        try {
+          const response = await fetch(`http://127.0.0.1:3001/users/tenants/${userEmail}`);
+          if (response.ok) {
+            const data = await response.json();
+            if (data.tenants && data.tenants.length > 0) {
+              setTenantConfig(data.tenants[0]);
+            } else {
+              alert('Configuration not found. Please configure your tenant and storage details first.');
+              navigate('/configuration');
+            }
+          } else {
+            alert('Failed to load configuration.');
+            navigate('/configuration');
+          }
+        } catch (error) {
+          console.error('Error fetching configuration:', error);
+          alert('An error occurred while loading configuration.');
+          navigate('/configuration');
+        }
+      };
+      fetchTenantConfig();
+    }
+  }, [userEmail, navigate]);
 
   const handleCheckboxChange = (option) => {
     setSelectedOptions((prevSelected) =>
@@ -54,7 +83,6 @@ const TeamsAssessmentPage = () => {
   };
 
   const handleExecute = async () => {
-    const userEmail = sessionStorage.getItem('userEmail');
     if (!userEmail) {
       alert('User not logged in. Please log in again.');
       navigate('/login');
@@ -66,20 +94,32 @@ const TeamsAssessmentPage = () => {
       return;
     }
 
+    if (!tenantConfig || !tenantConfig.tenantId || !tenantConfig.clientId || !tenantConfig.certificateThumbprint || !tenantConfig.azureFileStorage || !tenantConfig.storageAccountKey) {
+      alert('Tenant configuration is incomplete. Please go to the configuration page and ensure all fields are filled out.');
+      navigate('/configuration');
+      return;
+    }
+
     const initiatedJobs = [];
     const assessmentType = 'Teams & Enterprise Voice';
+    const containerName = 'teamsreports';
+    const storageAccountName = tenantConfig.azureFileStorage;
 
     for (const reportName of selectedOptions) {
       try {
-        const response = await fetch('http://localhost:3001/api/execute-report', {
+        const response = await fetch('http://127.0.0.1:3001/api/execute-report', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            email: userEmail,
-            assessmentType,
-            reportName,
+            reportName: reportName,
+            TenantId: tenantConfig.tenantId,
+            ClientId: tenantConfig.clientId,
+            CertificateName: tenantConfig.certificateThumbprint,
+            StorageAccountName: storageAccountName,
+            StorageAccountKey: tenantConfig.storageAccountKey,
+            ContainerName: containerName,
           }),
         });
 
@@ -89,6 +129,8 @@ const TeamsAssessmentPage = () => {
             jobId: data.jobId,
             reportName: reportName,
             assessmentType: assessmentType,
+            storageAccountName: storageAccountName,
+            containerName: containerName,
           });
         } else {
           const errorData = await response.json();
@@ -103,10 +145,12 @@ const TeamsAssessmentPage = () => {
 
     if (initiatedJobs.length > 0) {
       const jobIds = initiatedJobs.map(job => job.jobId).join(',');
-      const reportNames = initiatedJobs.map(job => job.reportName).join(',');
-      const assessmentTypes = initiatedJobs.map(job => job.assessmentType).join(',');
+      const reportNames = initiatedJobs.map(job => encodeURIComponent(job.reportName)).join(',');
+      const assessmentTypes = initiatedJobs.map(job => encodeURIComponent(job.assessmentType)).join(',');
+      const storageParam = encodeURIComponent(storageAccountName);
+      const containerParam = encodeURIComponent(containerName);
 
-      navigate(`/dashboard?jobIds=${jobIds}&reportNames=${reportNames}&assessmentTypes=${assessmentTypes}`);
+      navigate(`/dashboard?jobIds=${jobIds}&reportNames=${reportNames}&assessmentTypes=${assessmentTypes}&storageAccountName=${storageParam}&containerName=${containerParam}`);
     } else {
       alert('No reports were successfully initiated.');
     }
